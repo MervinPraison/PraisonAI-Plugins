@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "praisonai": {
+      "command": "uvx",
+      "args": [
+        "--from",
+        "praisonai-mcp",
+        "praisonai-mcp",
+        "serve",
+        "--transport",
+        "stdio",
+        "--tools",
+        "praisonai.agent.run,praisonai.workflow.run,praisonai.workflow.run_file,praisonai.rag.query,praisonai.guardrails.check,praisonai.search"
+      ]
+    }
+  }
+}

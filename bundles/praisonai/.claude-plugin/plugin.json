@@ -1,0 +1,20 @@
+{
+  "name": "praisonai",
+  "version": "0.1.0",
+  "description": "Multi-agent orchestration, YAML workflows, RAG knowledge queries, guardrails, and web search via PraisonAI MCP.",
+  "author": {
+    "name": "Mervin Praison",
+    "url": "https://praison.ai"
+  },
+  "homepage": "https://docs.praison.ai",
+  "repository": "https://github.com/MervinPraison/PraisonAI-Plugins",
+  "license": "MIT",
+  "keywords": [
+    "praisonai",
+    "multi-agent",
+    "workflows",
+    "rag",
+    "guardrails",
+    "mcp"
+  ]
+}
