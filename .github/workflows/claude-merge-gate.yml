@@ -22,8 +22,8 @@ on:
     types: [claude-merge-gate]
 
 concurrency:
-  group: claude-merge-gate-${{ github.repository }}-${{ github.event.inputs.pr_number || github.event.client_payload.pr_number || github.event.workflow_run.head_sha || 'scan' }}
-  cancel-in-progress: ${{ github.event_name == 'workflow_run' }}
+  group: claude-merge-gate-${{ github.repository }}-${{ github.event.inputs.pr_number || github.event.client_payload.pr_number || github.event.workflow_run.id || 'scan' }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
