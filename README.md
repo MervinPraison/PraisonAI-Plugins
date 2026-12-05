@@ -124,6 +124,14 @@ Some backends ship as their own package and register the same group. **kosa8** r
 
 ---
 
+## External Plugin Bundles (ClawHub / OpenClaw, Claude Code, Cursor, Codex)
+
+Cross-ecosystem MCP + Skill bundles live under [`bundles/`](bundles/) (static manifests only — no separate Python package).
+
+- **[`bundles/praisonai/`](bundles/praisonai/README.md)** — Official `praisonai` ClawHub bundle exposing a curated 6-tool `praisonai-mcp` surface (`openclaw plugins install clawhub:praisonai`). Includes the full maintainer runbook for updating, validating, publishing, and recovering ClawHub releases.
+
+---
+
 ## The PraisonAI Protocol Philosophy
 
 Built with developers in mind, PraisonAI's architectural design features:
