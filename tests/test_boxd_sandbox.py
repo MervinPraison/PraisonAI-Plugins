@@ -411,3 +411,47 @@ class TestCancelledStart:
         client.machines.delete.assert_called_once_with("m-1")
         assert sandbox.machine_id == "m-2"
         assert sandbox._users == 0
+
+
+class TestSandboxContract:
+    async def test_public_protocol_and_binary_files(self, client):
+        from praisonaiagents.sandbox.protocols import SandboxProtocol
+
+        sandbox = _sandbox()
+        assert isinstance(sandbox, SandboxProtocol)
+        assert sandbox.get_status()["running"] is False
+        payload = b"\x00\xff"
+        client.machines.files.download.return_value = payload
+        assert await sandbox.write_file("/srv/file", payload)
+        client.machines.files.upload.assert_called_once_with("m-123", "/srv/file", payload)
+        assert await sandbox.read_file("/srv/file") == payload
+        client.machines.files.list_dir.return_value = SimpleNamespace(entries=[
+            SimpleNamespace(name="file", is_dir=False), SimpleNamespace(name="subdir", is_dir=True),
+        ])
+        assert await sandbox.list_files("/srv") == ["/srv/file"]
+        assert sandbox.get_status()["running"] is True
+        assert (await sandbox.execute_file("/srv/check.py", ["with spaces"])).status == SandboxStatus.COMPLETED
+        assert client.machines.exec.call_args.args[1] == ["bash", "-c", "python3 -- /srv/check.py 'with spaces'"]
+
+    async def test_region_and_large_program_keep_the_working_directory(self, client, monkeypatch):
+        monkeypatch.setenv("BOXD_REGION", "fra")
+        code = "print('ready')\n" + "#" * 140_000
+        result = await _sandbox().execute(code, working_dir="/srv")
+        assert result.status == SandboxStatus.COMPLETED
+        sys.modules["boxd"].Boxd.assert_called_once_with(api_key="test-key", region="fra")
+        machine_id, path, uploaded = client.machines.files.upload.call_args.args
+        assert uploaded == code
+        assert path.startswith("/tmp/praisonai-")
+        argv = client.machines.exec.call_args.args[1]
+        assert path in argv[-1] and "python3 -c" in argv[-1]
+        assert client.machines.exec.call_args.kwargs["cwd"] == "/srv"
+        client.machines.files.delete.assert_called_once_with(machine_id, path)
+
+    async def test_resource_limits_use_the_running_machines_network_mode(self, client):
+        limits = ResourceLimits(network_enabled=True)
+        sandbox = _sandbox(config=SandboxConfig(resource_limits=limits))
+        await sandbox.start()
+        sandbox.config.resource_limits = ResourceLimits(network_enabled=False)
+        result = await sandbox.run_command("echo local-only")
+        assert result.status == SandboxStatus.FAILED
+        client.machines.exec.assert_not_called()
