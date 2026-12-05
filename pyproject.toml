@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "praisonai-plugins"
-version = "0.0.5"
+version = "0.0.7"
 description = "Protocol-driven plugins for PraisonAI Agents"
 authors = [
     {name = "Mervin Praison"},
@@ -25,6 +25,7 @@ simple_logger = "praisonai_plugins.hooks.simple_logger:SimpleLoggerPlugin"
 custom_tracer = "praisonai_plugins.observability.custom_tracer:CustomTracerPlugin"
 cli_backend_tracer = "praisonai_plugins.observability.cli_backend_tracer:CliBackendTracerPlugin"
 gateway_forensics = "praisonai_plugins.observability.gateway_forensics:GatewayForensicsPlugin"
+gateway_audit = "praisonai_plugins.observability.gateway_audit:GatewayAuditPlugin"
 memory_watchdog = "praisonai_plugins.observability.memory_watchdog:MemoryWatchdogPlugin"
 basic_tools = "praisonai_plugins.tools.basic_tool:BasicToolPlugin"
 strict_policy = "praisonai_plugins.policies.strict_policy:StrictTypingPolicyPlugin"
@@ -32,7 +33,6 @@ pii_guardrail = "praisonai_plugins.guardrails.pii_guardrail:PIIGuardrailPlugin"
 researcher_skill = "praisonai_plugins.skills.researcher_skill:ResearcherSkillPlugin"
 skill_curator = "praisonai_plugins.skills.curator:SkillCuratorPlugin"
 slack_integration = "praisonai_plugins.integrations.slack_integration:SlackIntegrationPlugin"
-perseus_vault = "praisonai_plugins.integrations.perseus_vault:PerseusVaultPlugin"
 
 [project.entry-points."praisonai.sandbox"]
 capsule = "praisonai_plugins.sandbox.capsule:CapsuleSandbox"
@@ -45,3 +45,9 @@ include = ["praisonai_plugins", "praisonai_plugins.*"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+
+[tool.ruff.lint]
+# Pin the rule set: CI installs ruff unpinned, and newer ruff defaults
+# turned on rules this codebase was never written against.
+select = ["E", "F"]
+ignore = ["E501"]
