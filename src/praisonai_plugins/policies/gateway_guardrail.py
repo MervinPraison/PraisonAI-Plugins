@@ -3,7 +3,7 @@
 ``pii_guardrail`` redacts raw model text on ``AFTER_LLM``. This plugin works on
 the gateway boundary instead: it denies unwanted inbound messages on
 ``message_received`` and redacts the final channel payload on
-``message_sending``. Public channels also get phone-number redaction.
+``message_sending``. Public and unclassified channels also get phone-number redaction.
 
 Core does not treat plugins from this package as first-party. Conversation
 hooks stay suppressed until the operator grants access with
@@ -19,6 +19,9 @@ from __future__ import annotations
 
 import os
 import re
+from collections import OrderedDict
+from ipaddress import IPv4Address
+from threading import Lock
 from typing import Any
 
 from praisonaiagents._logging import get_logger
@@ -26,17 +29,27 @@ from praisonaiagents.plugins.plugin import Plugin, PluginDecision, PluginHook, P
 
 logger = get_logger(__name__)
 
-_PUBLIC_CHANNEL_TYPES = frozenset({"public", "channel", "group", "public_channel"})
+_PRIVATE_CHANNEL_TYPES = frozenset({"dm", "private", "direct", "direct_message"})
+_CHANNEL_LIMIT = 4096
 _BASE_PATTERNS = (
-    re.compile(r"\b\d{3}-\d{2}-\d{4}\b"),  # US SSN
-    re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b"),  # email
-    re.compile(r"\b(?:\d[ -]?){13,16}\b"),  # card-like digit runs
     re.compile(  # common API token prefixes
         r"\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}"
         r"|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,})\b"
     ),
+    re.compile(r"\b\d{3}-\d{2}-\d{4}\b"),  # US SSN
+    re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b"),  # email
+    re.compile(r"\b(?:\d[ -]?){13,16}\b"),  # card-like digit runs
 )
-_PUBLIC_PATTERNS = (re.compile(r"(?<!\w)\+?\d[\d ().-]{7,}\d\b"),)  # phone numbers
+_PHONE = re.compile(r"(?<!\w)\+?\d[\d ().-]{7,}\d\b")
+
+
+def _redact_phone(match: re.Match[str]) -> str:
+    value = match.group()
+    try:
+        IPv4Address(value)
+    except ValueError:
+        return "[REDACTED]"
+    return value
 
 
 def _env_set(name: str) -> set[str]:
@@ -54,7 +67,8 @@ class GatewayGuardrailPlugin(Plugin):
         except ValueError:
             self._max_inbound = 0
         # Outbound events carry channel_id but not channel_type; learn it inbound.
-        self._channel_types: dict[str, str] = {}
+        self._channel_types: OrderedDict[tuple[str, str], str] = OrderedDict()
+        self._channel_lock = Lock()
 
     @property
     def info(self) -> PluginInfo:
@@ -72,9 +86,12 @@ class GatewayGuardrailPlugin(Plugin):
         content = str(message.get("content") or "")
         channel_id, channel_type = message.get("channel_id"), message.get("channel_type")
         if channel_id and channel_type:
-            if len(self._channel_types) >= 4096:
-                self._channel_types.clear()
-            self._channel_types[str(channel_id)] = str(channel_type).lower()
+            key = (str(message.get("platform") or ""), str(channel_id))
+            with self._channel_lock:
+                self._channel_types[key] = str(channel_type).lower()
+                self._channel_types.move_to_end(key)
+                if len(self._channel_types) > _CHANNEL_LIMIT:
+                    self._channel_types.popitem(last=False)
         reason = None
         if sender and sender in self._denied_senders:
             reason = "sender not permitted on this channel"
@@ -91,15 +108,16 @@ class GatewayGuardrailPlugin(Plugin):
         content = message.get("content")
         if not isinstance(content, str) or not content:
             return message
-        patterns = _BASE_PATTERNS
-        channel_type = message.get("channel_type") or self._channel_types.get(
-            str(message.get("channel_id") or ""), ""
-        )
-        if str(channel_type).lower() in _PUBLIC_CHANNEL_TYPES:
-            patterns += _PUBLIC_PATTERNS
+        channel_type = message.get("channel_type")
+        if not channel_type:
+            key = (str(message.get("platform") or ""), str(message.get("channel_id") or ""))
+            with self._channel_lock:
+                channel_type = self._channel_types.get(key, "")
         redacted = content
-        for pattern in patterns:
+        for pattern in _BASE_PATTERNS:
             redacted = pattern.sub("[REDACTED]", redacted)
+        if str(channel_type).lower() not in _PRIVATE_CHANNEL_TYPES:
+            redacted = _PHONE.sub(_redact_phone, redacted)
         if redacted == content:
             return message
         logger.warning(f"[GATEWAY] outbound payload redacted platform={message.get('platform')}")

@@ -4,7 +4,7 @@ Covers inbound admission/filter (``before_message``), outbound on-channel
 redaction (``after_message``) including the per-channel policy. Uses the real ``praisonaiagents`` plugin surface.
 """
 
-import importlib
+from importlib.metadata import entry_points
 
 import pytest
 from praisonaiagents.plugins.plugin import PluginDecision, PluginType
@@ -87,9 +87,8 @@ def test_per_channel_policy_phone_only_public(plugin):
 
 
 def test_entry_point_registered():
-    # Ensure the module import path used by pyproject resolves.
-    mod = importlib.import_module("praisonai_plugins.policies.gateway_guardrail")
-    assert mod.GatewayGuardrailPlugin().info.name == "gateway_guardrail"
+    point, = entry_points(group="praisonai.plugins", name="gateway_guardrail")
+    assert point.load() is GatewayGuardrailPlugin
 
 
 def test_public_policy_applies_when_outbound_lacks_channel_type(plugin):
@@ -97,8 +96,25 @@ def test_public_policy_applies_when_outbound_lacks_channel_type(plugin):
     plugin.before_message({"sender_id": "bob", "content": "hi", "channel_id": "C1", "channel_type": "group"})
     out = plugin.after_message({"content": "call +1 415 555 2671 now", "channel_id": "C1"})
     assert out["content"] == "call [REDACTED] now"
+    plugin.before_message({"content": "hi", "channel_id": "D9", "channel_type": "dm"})
     dm = plugin.after_message({"content": "call +1 415 555 2671 now", "channel_id": "D9"})
     assert "+1 415 555 2671" in dm["content"]
+
+
+def test_unclassified_channel_uses_phone_protection(plugin):
+    plugin.before_message({"content": "hi", "platform": "telegram", "channel_id": "42", "channel_type": "dm"})
+    out = plugin.after_message({"content": "call +1 415 555 2671 now", "platform": "slack", "channel_id": "42"})
+    assert out["content"] == "call [REDACTED] now"
+
+
+def test_public_phone_redaction_preserves_ip_address(plugin):
+    out = plugin.after_message({"content": "server 192.168.1.1", "channel_type": "public"})
+    assert out["content"] == "server 192.168.1.1"
+
+
+def test_redacts_complete_secret_before_numeric_matches(plugin):
+    placeholder = "xoxb-" + "0" * 13 + "-" + "1" * 13 + "-exampleplaceholder"
+    assert plugin.after_message({"content": f"example {placeholder} end"})["content"] == "example [REDACTED] end"
 
 
 def test_after_message_redacts_project_scoped_key(plugin):
