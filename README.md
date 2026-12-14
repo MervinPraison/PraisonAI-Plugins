@@ -11,7 +11,7 @@ This repository includes examples and templates covering all **6 Plugin Types** 
 1. **Hooks**: Inject code into agent interactions like tracking API calls, displaying terminal logs, etc. (`simple_logger`, `custom_tracer`)
 2. **Tools**: Bundle functional python functions as tools that an agent can call automatically. (`basic_tools`)
 3. **Guardrails**: Validate outputs, ensure safety, intercept Prompt Injections, prevent PII escapes. (`pii_guardrail`)
-4. **Policies**: Set runtime execution contexts—for example blocking dangerous tool execution unconditionally. (`strict_policy`)
+4. **Policies**: Set runtime execution contexts—for example blocking dangerous tool execution unconditionally. (`strict_policy`, `agentid_identity`)
 5. **Skills**: Bundle higher-level instructions and techniques to transform how the agent "thinks". (`researcher_skill`)
 6. **Integrations**: Effortless connectors to 3rd party APIs, internal databases, or services like Slack, Jira. (`slack_integration`)
 
@@ -97,6 +97,36 @@ pip install -e .
 ```
 
 Now, every time *any* agent inside your Python environment receives a response containing "social security", this plugin intercepts it, evaluates it, and scrubs the PII.
+
+---
+
+## Agent Identity Verification (`agentid_identity`)
+
+An optional `POLICY` plugin that verifies an agent's registered identity against the
+[AgentID](https://getagentid.dev) registry before the agent runs, and optionally before it
+calls protected tools. An unverified identity, a trust level below the configured floor, or
+(by default) an unreachable registry denies the action through the normal `PluginDecision`
+path. It uses the standard library only; no extra dependency is installed.
+
+```bash
+export AGENTID_AGENT_ID=agent_xxxxxxxxxxxxxxxx     # or AGENTID_AGENT_MAP="Researcher=agent_...,Writer=agent_..."
+export AGENTID_MIN_TRUST_LEVEL=2                   # 1-4
+export AGENTID_PROTECTED_TOOLS="send_payment,delete_file"   # or "*"
+```
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `AGENTID_AGENT_ID` / `AGENTID_AGENT_MAP` | unset | which `agent_id` each PraisonAI agent name verifies as |
+| `AGENTID_MIN_TRUST_LEVEL` | `1` | deny below this trust level (L1–L4) |
+| `AGENTID_PROTECTED_TOOLS` | none | tool names that require a verified identity; `*` for all |
+| `AGENTID_UNMAPPED` | `allow` | `deny` to refuse agents with no configured id |
+| `AGENTID_ON_ERROR` | `deny` | `allow` to continue when the registry is unreachable |
+| `AGENTID_API_KEY` | unset | optional bearer key for a higher verify quota |
+| `AGENTID_CACHE_TTL` | `300` | seconds a verdict is reused per agent |
+| `AGENTID_TIMEOUT` | `30` | seconds to wait for the registry before the `AGENTID_ON_ERROR` rule applies |
+
+Each verification returns a signed receipt hash from the registry, which the plugin logs at
+`INFO` for audit. Tests inject a fake transport and never touch the network.
 
 ---
 
