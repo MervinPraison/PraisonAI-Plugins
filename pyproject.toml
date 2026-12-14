@@ -32,6 +32,7 @@ memory_watchdog = "praisonai_plugins.observability.memory_watchdog:MemoryWatchdo
 basic_tools = "praisonai_plugins.tools.basic_tool:BasicToolPlugin"
 strict_policy = "praisonai_plugins.policies.strict_policy:StrictTypingPolicyPlugin"
 gateway_guardrail = "praisonai_plugins.policies.gateway_guardrail:GatewayGuardrailPlugin"
+agentid_identity = "praisonai_plugins.policies.agentid_identity:AgentIDIdentityPlugin"
 pii_guardrail = "praisonai_plugins.guardrails.pii_guardrail:PIIGuardrailPlugin"
 researcher_skill = "praisonai_plugins.skills.researcher_skill:ResearcherSkillPlugin"
 skill_curator = "praisonai_plugins.skills.curator:SkillCuratorPlugin"
