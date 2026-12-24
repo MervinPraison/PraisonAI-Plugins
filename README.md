@@ -111,6 +111,8 @@ Now, every time *any* agent inside your Python environment receives a response c
 | `events` | all | Any of `session_end`, `on_error`, `job_completed`, `on_permission_ask` |
 | `min_seconds` | `10` | Runs shorter than this do not notify on finish or job completion. Errors and approval prompts always notify. |
 
+`session_end` is only emitted by the bot/session runtime. For a plain `Agent` or one-shot CLI run, the finish signal is `after_agent`. The SDK only passes that hook to third-party plugins you have granted, so set `plugins.notification.allow_conversation: true` to get finish notifications there. The plugin passes the prompt and response through unchanged. Hooks that your installed SDK version does not have are skipped.
+
 ---
 
 ## Sandbox Backends (`praisonai.sandbox`)

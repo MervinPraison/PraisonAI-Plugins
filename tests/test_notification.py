@@ -149,3 +149,32 @@ def test_os_backend_falls_back_to_bell(mod, monkeypatch):
     p.on_config({"backend": "os", "min_seconds": 0})
     p.session_end({})
     assert stderr.getvalue() == "\a"
+
+
+def test_info_skips_hooks_missing_from_older_sdk(mod, monkeypatch):
+    from enum import Enum
+
+    class OldHook(str, Enum):  # pre-1.6.104: no JOB_COMPLETED
+        SESSION_END = "session_end"
+        ON_ERROR = "on_error"
+
+    monkeypatch.setattr(mod, "PluginHook", OldHook)
+    assert {h.value for h in mod.NotificationPlugin().info.hooks} == {"session_end", "on_error"}
+
+
+def test_after_agent_notifies_one_shot_run_and_passes_response_through(mod, monkeypatch):
+    stderr = _attended(monkeypatch)
+    p = mod.NotificationPlugin()
+    p.on_config({"min_seconds": 0})
+    assert p.before_agent("hi", {}) == "hi"
+    assert p.after_agent("done", {}) == "done"
+    assert stderr.getvalue() == "\a"
+
+
+def test_after_agent_debounced_from_before_agent(mod, monkeypatch):
+    stderr = _attended(monkeypatch)
+    p = mod.NotificationPlugin()
+    p.on_config({"min_seconds": 3600})
+    p.before_agent("hi", {})
+    p.after_agent("done", {})
+    assert stderr.getvalue() == ""

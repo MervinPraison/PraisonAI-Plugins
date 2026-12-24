@@ -2,8 +2,15 @@
 Notification Plugin for PraisonAI Agents.
 
 A passive lifecycle observer that pings an attended terminal user when a run
-finishes (``SESSION_END``), errors (``ON_ERROR``), a background job completes
-(``JOB_COMPLETED``), or the run pauses for approval (``ON_PERMISSION_ASK``).
+finishes (``SESSION_END``, or ``AFTER_AGENT`` for one-shot Agent/CLI runs),
+errors (``ON_ERROR``), a background job completes (``JOB_COMPLETED``), or the
+run pauses for approval (``ON_PERMISSION_ASK``).
+
+``SESSION_END`` is only emitted by the bot/session runtime. For a plain
+``Agent`` / one-shot CLI run the completion signal is ``AFTER_AGENT``, which
+the SDK gates behind ``plugins.notification.allow_conversation: true`` for
+third-party plugins. This plugin never reads or rewrites the prompt/response;
+it returns both unchanged. Hooks missing from the installed SDK are skipped.
 
 It never makes decisions: ``on_permission_ask`` always returns ``None`` so the
 normal approval flow is unchanged. It is inert when stderr is not a TTY or
@@ -36,6 +43,8 @@ logger = get_logger(__name__)
 
 _ALL_EVENTS = frozenset({"session_end", "on_error", "job_completed", "on_permission_ask"})
 _DEBOUNCED = frozenset({"session_end", "job_completed"})
+_HOOK_NAMES = ("SESSION_START", "SESSION_END", "BEFORE_AGENT", "AFTER_AGENT",
+               "ON_ERROR", "ON_PERMISSION_ASK", "JOB_COMPLETED")
 
 
 def _is_attended() -> bool:
@@ -68,13 +77,8 @@ class NotificationPlugin(Plugin):
                 "an interactive run finishes, errors, or needs approval."
             ),
             author="PraisonAI",
-            hooks=[
-                PluginHook.SESSION_START,
-                PluginHook.SESSION_END,
-                PluginHook.ON_ERROR,
-                PluginHook.ON_PERMISSION_ASK,
-                PluginHook.JOB_COMPLETED,
-            ],
+            # Older SDKs lack some members (e.g. JOB_COMPLETED < 1.6.104).
+            hooks=[h for h in (getattr(PluginHook, n, None) for n in _HOOK_NAMES) if h is not None],
         )
 
     def on_config(self, config: Dict[str, Any]) -> Dict[str, Any]:
@@ -98,6 +102,14 @@ class NotificationPlugin(Plugin):
 
     def session_end(self, context: Dict[str, Any]) -> None:
         self._notify("session_end", "PraisonAI run finished")
+
+    def before_agent(self, prompt: str, context: Dict[str, Any]) -> str:
+        self._started_at = time.monotonic()
+        return prompt
+
+    def after_agent(self, response: str, context: Dict[str, Any]) -> str:
+        self._notify("session_end", "PraisonAI run finished")
+        return response
 
     def on_error(self, error_type: str, error_message: str, context: Dict[str, Any]) -> None:
         self._notify("on_error", f"PraisonAI run error: {error_type or error_message}".strip())
