@@ -100,6 +100,19 @@ Now, every time *any* agent inside your Python environment receives a response c
 
 ---
 
+## Notifications (`notification` hook plugin)
+
+`hooks/notification.py` pings you when an interactive CLI run finishes, errors, completes a background job, or stops to ask for approval. It only watches; it never approves or denies anything. It does nothing when stderr is not a TTY or when `CI` is set, so headless, piped and gateway runs stay quiet.
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `backend` | `bell` | `bell` (`\a` on stderr), `os` (`notify-send` / `osascript`, falls back to bell), or `command` |
+| `command` | — | Command template for `backend: command`, with `{event}`, `{title}`, `{message}` placeholders. Runs without a shell. |
+| `events` | all | Any of `session_end`, `on_error`, `job_completed`, `on_permission_ask` |
+| `min_seconds` | `10` | Runs shorter than this do not notify on finish or job completion. Errors and approval prompts always notify. |
+
+---
+
 ## Sandbox Backends (`praisonai.sandbox`)
 
 Optional sandbox backends (e.g. **Capsule** for WebAssembly isolation) live in this repo and register via the **`praisonai.sandbox`** entry-point group — separate from lifecycle hooks (`praisonai.plugins`).
