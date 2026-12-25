@@ -100,6 +100,30 @@ Now, every time *any* agent inside your Python environment receives a response c
 
 ---
 
+## Follow-Through Check-Ins (`follow_through`)
+
+When a bot reply makes a clear, dated promise ("I'll check back tomorrow"), this opt-in plugin schedules one check-in in the same chat. It matches the reply with a regular expression, makes no model call, and never changes the reply.
+
+Conversation hooks need your grant, so nothing happens until you add this to `~/.praisonai/config.yaml`:
+
+```yaml
+plugins:
+  follow_through:
+    enabled: true
+    allow_surfaces: [after_agent]
+    max_pending: 5   # optional: waiting check-ins allowed per chat
+    max_days: 30     # optional: ignore promises further away than this
+```
+
+- **Requires** `praisonaiagents` 1.10 or later.
+- **Other plugins:** `enabled: true` in a plugin's block makes the blocks an allow-list, so plugins without one are turned off. If you already use `plugins.enabled: true`, leave this line out. If `plugins.enabled` is a list, add `follow_through` to it.
+- **Matches:** "I'll" or "I will", then "check back", "check in", "follow up", "get back to you" or "remind you", then "tomorrow", "next week" or "in N minutes/hours/days/weeks" in the same sentence. Only the first match in a reply counts. "Tomorrow" means 24 hours later.
+- **Delivery:** the gateway must be running (`praisonai gateway start`) to send check-ins. Each one is a new turn by the gateway's first agent.
+- **See or remove them:** `praisonai schedule list` and `praisonai schedule remove <name>`.
+- **Overlap:** if your agent also creates its own reminder with the `schedule_add` tool, the chat can get both.
+
+---
+
 ## Sandbox Backends (`praisonai.sandbox`)
 
 Optional sandbox backends (e.g. **Capsule** for WebAssembly isolation) live in this repo and register via the **`praisonai.sandbox`** entry-point group — separate from lifecycle hooks (`praisonai.plugins`).
