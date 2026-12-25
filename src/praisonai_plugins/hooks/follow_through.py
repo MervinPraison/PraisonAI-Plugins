@@ -35,7 +35,8 @@ _PROMISE = re.compile(
     r"\b(?<!\bnot\s)(?<!\bfrom\s)(?:(?P<tomorrow>tomorrow)|(?P<next_week>next week)"
     r"|in (?P<count>[0-9]{1,5}) (?P<unit>minute|hour|day|week)s?"
     # Nor half of a compound time ("in 1 hour and 30 minutes").
-    r"(?!\W{1,3}(?:[0-9]{1,5}|(?:and|or)\W{1,3}(?:\w{1,20}\W{1,3}){0,2})"
+    r"(?!\W{1,3}(?:[0-9]{1,5}|(?:and|or)\W{1,3}(?:(?:[0-9]{1,5}|an?|few|one|two|three|four|five|six|seven"
+    r"|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty)\W{1,3}){0,2})"
     r"\W{0,3}(?:half|quarter|min(?:ute)?|hour|hr|day|week)s?\b))\b(?!['\u2019]s)",
     re.IGNORECASE,
 )
