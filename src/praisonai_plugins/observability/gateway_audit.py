@@ -1,8 +1,8 @@
 """Gateway audit plugin: durable SQLite trail of tool calls, tool results, errors and messages.
 
 Stores metadata only: never message text, tool args, tool outputs or error messages. The one
-exception is the delivery error of an undelivered message, which is stored as the platform
-reports it, cut to 200 characters.
+exception is the delivery error of an undelivered message, which is stored with secrets masked by
+the SDK and cut to 200 characters (on an SDK without the masker, only the exception type).
 
 Message events are conversation hooks, so the SDK only delivers them when the operator grants them
 in ``~/.praisonai/config.yaml``, under ``plugins.gateway_audit``: ``allow_surfaces:
@@ -35,6 +35,17 @@ _MESSAGE_FIELDS = ("platform", "channel_id", "sender_id", "session_id", "message
 
 def _message_detail(message: dict[str, Any]) -> dict[str, Any]:
     return {k: str(message[k]) for k in _MESSAGE_FIELDS if message.get(k) not in (None, "")}
+
+
+def _delivery_error(error: Any) -> str:
+    text = str(error or "")
+    try:
+        from praisonaiagents.secrets import redact_outbound
+    except ImportError:  # older SDK: keep only the exception type
+        text = text.partition(":")[0]
+    else:
+        text = redact_outbound(text)  # before the cut, so no partial secret is left
+    return text[:200]
 
 
 class GatewayAuditPlugin(Plugin):
@@ -76,7 +87,7 @@ class GatewayAuditPlugin(Plugin):
     def message_undelivered(self, message: dict[str, Any]) -> None:
         self.record("message_undelivered", {
             **_message_detail(message),
-            "error": str(message.get("error") or "")[:200],
+            "error": _delivery_error(message.get("error")),
             "notice_delivered": bool(message.get("notice_delivered"))})
 
     def on_shutdown(self) -> None:

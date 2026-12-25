@@ -74,6 +74,16 @@ def test_message_events_store_metadata_only(plugin):
     assert "private text" not in str(plugin.query())
 
 
+def test_delivery_error_is_masked_before_it_is_cut(plugin, monkeypatch):
+    error = "Forbidden: " + "x" * 169 + " Bearer " + "a" * 40
+    plugin.message_undelivered({"error": error})
+    monkeypatch.setitem(sys.modules, "praisonaiagents.secrets", None)  # SDK without the masker
+    plugin.message_undelivered({"error": error})
+
+    assert [e["detail"]["error"] for e in plugin.query()] == [
+        "Forbidden", "Forbidden: " + "x" * 169 + " [REDACTED]"]
+
+
 def _wire(plugin, options=None):
     from praisonaiagents.hooks.registry import HookRegistry
     from praisonaiagents.plugins.manager import PluginManager
