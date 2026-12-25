@@ -20,6 +20,9 @@ from praisonaiagents.plugins.plugin import Plugin, PluginHook, PluginInfo, Plugi
 
 logger = get_logger(__name__)
 
+# Characters of the ISO due time that make two promises the same one: minute,
+# hour, or (for days and weeks) date.
+_DUE_CHARS = {"minutes": 16, "hours": 13}
 _JOB_PREFIX = "follow-through:"
 _MAX_CHARS = 4000
 _MAX_SENTENCE = 240
@@ -28,8 +31,12 @@ _PROMISE = re.compile(
     r"\bI(?:['\u2019]ll| will)\s+(?:check back|check in|follow up|get back to you|remind you)\b"
     # Never skip over a time we cannot read ("in an hour ... tomorrow").
     r"(?:(?!\b(?:today|tonight|(?:day|week)[ -]after|in (?:an?|half|one|two|three|[0-9]+))\b).){0,200}?"
-    r"\b(?:(?P<tomorrow>tomorrow)|(?P<next_week>next week)"
-    r"|in (?P<count>[0-9]{1,5}) (?P<unit>minute|hour|day|week)s?)\b(?!['\u2019]s)",
+    # Nor use one that is ruled out ("not tomorrow") or shifted ("a week from tomorrow").
+    r"\b(?<!\bnot\s)(?<!\bfrom\s)(?:(?P<tomorrow>tomorrow)|(?P<next_week>next week)"
+    r"|in (?P<count>[0-9]{1,5}) (?P<unit>minute|hour|day|week)s?"
+    # Nor half of a compound time ("in 1 hour and 30 minutes").
+    r"(?!\W{1,3}(?:[0-9]{1,5}|(?:and|or)\W{1,3}(?:\w{1,20}\W{1,3}){0,2})"
+    r"\W{0,3}(?:half|quarter|min(?:ute)?|hour|hr|day|week)s?\b))\b(?!['\u2019]s)",
     re.IGNORECASE,
 )
 
@@ -109,7 +116,7 @@ class FollowThroughPlugin(Plugin):
         session_id = getattr(ctx, "session_id", "")
         key = "\0".join(str(part) for part in (
             ctx.platform, account, ctx.chat_id, ctx.thread_id, ctx.user_id,
-            sentence.lower(), schedule.at[:10],
+            sentence.lower(), schedule.at[:_DUE_CHARS.get(unit, 10)],
         ))
         name = _JOB_PREFIX + hashlib.sha256(key.encode()).hexdigest()[:12]
 

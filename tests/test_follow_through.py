@@ -7,7 +7,7 @@ import pytest
 from praisonaiagents.hooks import AfterAgentInput, HookEvent, HookRunner
 from praisonaiagents.hooks.registry import HookRegistry
 from praisonaiagents.plugins.manager import PluginManager
-from praisonaiagents.scheduler import FileScheduleStore, set_default_store
+from praisonaiagents.scheduler import FileScheduleStore, Schedule, set_default_store
 from praisonaiagents.session.context import clear_session_context, set_session_context
 
 from praisonai_plugins.hooks.follow_through import FollowThroughPlugin
@@ -95,6 +95,16 @@ def test_empty_context_values_become_none(store):
     ("I'll remind you in an hour about the call tomorrow", None),
     ("I'll remind you in 30 mins about the call tomorrow", None),
     ("I'll remind you tonight about the exam tomorrow", None),
+    ("I'll check back in 1 hour and 30 minutes", None),
+    ("I'll check back in 2 hours 30 mins", None),
+    ("I'll check back in 1 day, 3 hours", None),
+    ("I'll check back in 1 hour and a half", None),
+    ("I'll check back in 1 hour and twenty-five minutes", None),
+    ("I'll check back, but not tomorrow", None),
+    ("I'll check back a week from tomorrow", None),
+    ("I'll check back, not tomorrow but next week", timedelta(days=7)),
+    ("I'll check back in 1 hour and see how it goes", timedelta(hours=1)),
+    ("I'll remind you not to be late tomorrow", timedelta(days=1)),
     # No promise, or no time in the same sentence.
     ("I'll check back soon", None),
     ("I'll check back. Tomorrow is busy.", None),
@@ -116,6 +126,22 @@ def test_same_reply_twice_adds_one_job(store):
     run_turn(PROMISE)
     run_turn(PROMISE.upper())
     assert len(store.list()) == 1
+
+
+@pytest.mark.parametrize("reply, first, second, jobs", [
+    ("I'll check back in 6 hours", "2030-01-01T15:00", "2030-01-01T16:00", 2),
+    ("I'll check back in 10 minutes", "2030-01-01T09:10", "2030-01-01T09:18", 2),
+    ("I'll check back in 10 minutes", "2030-01-01T09:10", "2030-01-01T09:10", 1),
+    ("I'll check back tomorrow", "2030-01-02T09:00", "2030-01-02T10:00", 1),
+])
+def test_repeated_promise_is_new_only_when_due_at_another_time(
+    store, monkeypatch, reply, first, second, jobs,
+):
+    for due in (first, second):
+        schedule = Schedule(kind="at", at=f"{due}:00+00:00")
+        monkeypatch.setattr("praisonaiagents.scheduler.parse_schedule", lambda _, s=schedule: s)
+        run_turn(reply)
+    assert [job.schedule.at[:16] for job in store.list()] == [first, second][:jobs]
 
 
 @pytest.mark.parametrize("field", ["platform", "chat_id", "thread_id", "user_id", "account"])
