@@ -1,7 +1,16 @@
-"""Gateway audit plugin: durable SQLite trail of tool calls, tool results and errors.
+"""Gateway audit plugin: durable SQLite trail of tool calls, tool results, errors and messages.
 
-Stores metadata only (never tool args, outputs or error messages). Env config:
-``PRAISONAI_AUDIT_DB`` (``~/.praisonai/gateway_audit.db``), ``PRAISONAI_AUDIT_RETENTION_DAYS`` (30)."""
+Stores metadata only: never message text, tool args, tool outputs or error messages. The one
+exception is the delivery error of an undelivered message, which is stored with secrets masked by
+the SDK and cut to 200 characters (on an SDK without the masker, only the exception type).
+
+Message events are conversation hooks, so the SDK only delivers them when the operator grants them
+in ``~/.praisonai/config.yaml``, under ``plugins.gateway_audit``: ``allow_surfaces:
+[message_received, message_sent, message_undelivered]`` (praisonaiagents 1.10.0 or later), or the
+wider ``allow_conversation: true``.
+
+Env config: ``PRAISONAI_AUDIT_DB`` (``~/.praisonai/gateway_audit.db``),
+``PRAISONAI_AUDIT_RETENTION_DAYS`` (30)."""
 
 import contextlib
 import json
@@ -20,6 +29,23 @@ _SCHEMA = """CREATE TABLE IF NOT EXISTS audit_events (id INTEGER PRIMARY KEY AUT
     ts REAL NOT NULL, kind TEXT NOT NULL, detail TEXT);
 CREATE INDEX IF NOT EXISTS idx_audit_ts ON audit_events(ts);"""
 _PRUNE = "DELETE FROM audit_events WHERE ts < ?"
+# The only message fields ever stored; ``content`` must never be added.
+_MESSAGE_FIELDS = ("platform", "channel_id", "sender_id", "session_id", "message_id")
+
+
+def _message_detail(message: dict[str, Any]) -> dict[str, Any]:
+    return {k: str(message[k]) for k in _MESSAGE_FIELDS if message.get(k) not in (None, "")}
+
+
+def _delivery_error(error: Any) -> str:
+    text = str(error or "")
+    try:
+        from praisonaiagents.secrets import redact_outbound
+    except ImportError:  # older SDK: keep only the exception type
+        text = text.partition(":")[0]
+    else:
+        text = redact_outbound(text)  # before the cut, so no partial secret is left
+    return text[:200]
 
 
 class GatewayAuditPlugin(Plugin):
@@ -51,6 +77,18 @@ class GatewayAuditPlugin(Plugin):
 
     def on_error(self, error_type: str, error_message: str, context: dict[str, Any]) -> None:
         self.record("error", {"type": error_type})
+
+    def before_message(self, message: dict[str, Any]) -> None:
+        self.record("message_received", _message_detail(message))
+
+    def message_sent(self, message: dict[str, Any]) -> None:
+        self.record("message_sent", _message_detail(message))
+
+    def message_undelivered(self, message: dict[str, Any]) -> None:
+        self.record("message_undelivered", {
+            **_message_detail(message),
+            "error": _delivery_error(message.get("error")),
+            "notice_delivered": bool(message.get("notice_delivered"))})
 
     def on_shutdown(self) -> None:
         with self._lock:

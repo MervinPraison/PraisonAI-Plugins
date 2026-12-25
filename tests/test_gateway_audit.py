@@ -58,19 +58,86 @@ def test_survives_restart_and_prunes_expired(tmp_path):
     assert kinds == ["tool_call"]
 
 
-def test_wires_through_sdk_plugin_bridge(plugin):
+def test_message_events_store_metadata_only(plugin):
+    message = {"content": "private text", "platform": "telegram", "channel_id": 0,
+               "channel_type": "dm", "sender_id": "u1", "session_id": "", "message_id": None}
+    assert plugin.before_message(message) is None
+    assert plugin.message_sent({"content": "private text", "platform": "slack"}) is None
+    assert plugin.message_undelivered(
+        {"content": "private text", "error": "x" * 200 + "y" * 300, "notice_delivered": True}) is None
+
+    assert [(e["kind"], e["detail"]) for e in plugin.query()] == [
+        ("message_undelivered", {"error": "x" * 200, "notice_delivered": True}),
+        ("message_sent", {"platform": "slack"}),
+        ("message_received", {"platform": "telegram", "channel_id": "0", "sender_id": "u1"}),
+    ]
+    assert "private text" not in str(plugin.query())
+
+
+def test_delivery_error_is_masked_before_it_is_cut(plugin, monkeypatch):
+    error = "Forbidden: " + "x" * 169 + " Bearer " + "a" * 40
+    plugin.message_undelivered({"error": error})
+    monkeypatch.setitem(sys.modules, "praisonaiagents.secrets", None)  # SDK without the masker
+    plugin.message_undelivered({"error": error})
+
+    assert [e["detail"]["error"] for e in plugin.query()] == [
+        "Forbidden", "Forbidden: " + "x" * 169 + " [REDACTED]"]
+
+
+def _wire(plugin, options=None):
     from praisonaiagents.hooks.registry import HookRegistry
-    from praisonaiagents.hooks.types import HookEvent
     from praisonaiagents.plugins.manager import PluginManager
 
     manager = PluginManager()
     assert manager.register(plugin)
+    if options:
+        manager.set_plugin_options({"gateway_audit": options})
     registry = HookRegistry()
     manager.wire_into_hook_registry(registry)
+    return registry
+
+
+def test_message_hooks_not_wired_without_grant(plugin):
+    from praisonaiagents.hooks.types import HookEvent
+
+    registry = _wire(plugin)
     for event in (HookEvent.BEFORE_TOOL, HookEvent.AFTER_TOOL, HookEvent.ON_ERROR):
         assert registry.has_hooks(event)
-    # This slice registers no conversation hooks.
-    assert not registry.has_hooks(HookEvent.MESSAGE_RECEIVED)
+    for event in (HookEvent.MESSAGE_RECEIVED, HookEvent.MESSAGE_SENT,
+                  HookEvent.MESSAGE_UNDELIVERED):
+        assert not registry.has_hooks(event)
+
+
+@pytest.mark.parametrize("grant", [
+    {"allow_conversation": True},
+    {"allow_surfaces": ["message_received", "message_sent", "message_undelivered"]},
+])
+def test_granted_message_events_are_recorded_through_sdk_bridge(plugin, grant):
+    from praisonaiagents.hooks import HookRunner
+    from praisonaiagents.hooks.events import (
+        MessageReceivedInput, MessageSentInput, MessageUndeliveredInput)
+    from praisonaiagents.hooks.types import HookEvent
+
+    runner = HookRunner(_wire(plugin, grant))
+    base = {"session_id": "s1", "cwd": "", "timestamp": "", "platform": "telegram",
+            "channel_id": "c1", "content": "private text"}
+    for event, cls, extra in (
+        (HookEvent.MESSAGE_RECEIVED, MessageReceivedInput, {"sender_id": "u1", "message_id": "m1"}),
+        (HookEvent.MESSAGE_SENT, MessageSentInput, {"message_id": "m2"}),
+        (HookEvent.MESSAGE_UNDELIVERED, MessageUndeliveredInput, {"error": "chat not found"}),
+    ):
+        data = cls(event_name=event.value, **base, **extra)
+        result, = runner.execute_sync(event, data)
+        assert result.success
+        assert data.content == "private text"
+
+    common = {"platform": "telegram", "channel_id": "c1", "session_id": "s1"}
+    assert [(e["kind"], e["detail"]) for e in plugin.query()] == [
+        ("message_undelivered", {**common, "error": "chat not found", "notice_delivered": False}),
+        ("message_sent", {**common, "message_id": "m2"}),
+        ("message_received", {**common, "sender_id": "u1", "message_id": "m1"}),
+    ]
+    assert "private text" not in str(plugin.query())
 
 
 def test_failed_commit_rolls_back_and_warns_once(plugin, monkeypatch):
