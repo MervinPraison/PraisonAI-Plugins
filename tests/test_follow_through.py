@@ -104,6 +104,7 @@ def test_empty_context_values_become_none(store):
     ("I'll check back a week from tomorrow", None),
     ("I'll check back, not tomorrow but next week", timedelta(days=7)),
     ("I'll check back in 1 hour and see how it goes", timedelta(hours=1)),
+    ("I'll check back in 1 hour and spend a minute reviewing the results", timedelta(hours=1)),
     ("I'll remind you not to be late tomorrow", timedelta(days=1)),
     # No promise, or no time in the same sentence.
     ("I'll check back soon", None),
