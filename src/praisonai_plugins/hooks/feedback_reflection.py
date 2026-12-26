@@ -16,10 +16,8 @@ Nothing happens until the operator grants the conversation hooks in
         positive: ["👍", "✅", "❤"]
         cooldown_seconds: 300
 
-Where no ``praisonai.plugins`` entry point is installed for it, also register it
-before the first ``Agent`` is created::
-
-    get_plugin_manager().register(FeedbackReflectionPlugin())
+``enabled: [feedback_reflection]`` turns every other installed plugin off. Leave that line
+out, or list all plugins you want, to keep them.
 
 Limits:
   - Only the Discord adapter sends reactions today, and only when its channel sets

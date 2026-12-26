@@ -31,6 +31,7 @@ dev = [
 
 [project.entry-points."praisonai.plugins"]
 simple_logger = "praisonai_plugins.hooks.simple_logger:SimpleLoggerPlugin"
+feedback_reflection = "praisonai_plugins.hooks.feedback_reflection:FeedbackReflectionPlugin"
 custom_tracer = "praisonai_plugins.observability.custom_tracer:CustomTracerPlugin"
 cli_backend_tracer = "praisonai_plugins.observability.cli_backend_tracer:CliBackendTracerPlugin"
 gateway_forensics = "praisonai_plugins.observability.gateway_forensics:GatewayForensicsPlugin"

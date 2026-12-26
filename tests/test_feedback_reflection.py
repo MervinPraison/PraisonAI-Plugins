@@ -282,3 +282,10 @@ def test_feedback_returns_a_copy_without_message_text(bot, clock):
     }
     entry["verdict"] = "changed"
     assert bot.plugin.feedback()[0]["verdict"] == "negative"
+
+
+def test_entry_point_registered():
+    from importlib.metadata import entry_points
+
+    value, = [ep.value for ep in entry_points(group="praisonai.plugins") if ep.name == "feedback_reflection"]
+    assert value == "praisonai_plugins.hooks.feedback_reflection:FeedbackReflectionPlugin"
