@@ -305,13 +305,17 @@ class TestLifecycle:
         with pytest.raises(OSError):
             await asyncio.open_connection("127.0.0.1", ports[0])
 
-    async def test_a_handler_can_stop_the_bot(self, bot, microsoft, key):
+    async def test_a_handler_can_stop_the_bot(self, bot, microsoft, agent, key):
+        later = []
+
         async def handler(_):
             await bot.stop()
 
         bot.on_message(handler)
+        bot.on_message(later.append)
         assert await _post(bot, _sign(key)) == 200
         assert microsoft.closed and not microsoft.posts
+        assert not later and not agent.prompts
 
     async def test_failed_bind_releases_everything(self, monkeypatch, bot, microsoft):
         monkeypatch.setenv("PRAISONAI_WEBHOOK_HOST", "127.0.0.1")

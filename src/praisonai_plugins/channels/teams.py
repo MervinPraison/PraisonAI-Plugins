@@ -419,6 +419,8 @@ class TeamsBot(ChatAdapterMixin, MessageHookMixin, BasePlatformAdapter):
                     await result
             except Exception as exc:
                 logger.error("Teams message handler failed: %s", type(exc).__name__)
+            if self._http is None:  # the handler stopped the bot
+                return
 
         if self._agent is None:  # read after the handlers: routing may set it
             return
