@@ -119,10 +119,65 @@ result = manager.run_code("print('hello')", language="python")
 |-------------------|---------|---------|
 | `praisonai.plugins` | Lifecycle hooks, guardrails, policies | `simple_logger`, `pii_guardrail` |
 | `praisonai.sandbox` | Optional sandbox backends | `capsule`, `boxd`, `kosa8` |
+| `praisonai.channels` | Optional gateway chat channels | `teams` |
 
 Some backends ship as their own package and register the same group. **kosa8** runs code in a [kosa8 Cloud](https://kosa8.com/) microVM with internet access disabled by default. Install `praisonai-plugins[kosa8]`, set `KOSA8_API_KEY`, and use `SandboxConfig(sandbox_type="kosa8")`. With the full PraisonAI installation, you can also use `tools_run_on="kosa8"`.
 
 **boxd** runs Python and bash in a [boxd](https://boxd.sh?ref=PraisonAI-Plugins) machine, a full Ubuntu VM: `pip install "praisonai-plugins[boxd]"`, set `BOXD_API_KEY` (and `BOXD_ORG` or `BOXD_REGION` if you need them), then use `SandboxConfig(sandbox_type="boxd")` or `tools_run_on="boxd"`. Each sandbox is one isolated machine, deleted by `stop()`. The machine can't reach the internet unless `ResourceLimits.network_enabled` is True.
+
+---
+
+## Chat Channels (`praisonai.channels`)
+
+### Microsoft Teams
+
+Lets a PraisonAI gateway answer Teams messages through an [Azure Bot](https://learn.microsoft.com/azure/bot-service/).
+
+```bash
+pip install "praisonai-plugins[teams]"
+```
+
+**Azure Bot settings**
+
+| Setting | Value |
+|---------|-------|
+| Type of App | Single Tenant |
+| Configuration → Messaging endpoint | `https://<your-public-host>/api/messages`, forwarded to port 3978 of the gateway |
+| Configuration → Microsoft App ID | `app_id` / `TEAMS_APP_ID` |
+| Configuration → App Tenant ID | `tenant_id` / `TEAMS_TENANT_ID` |
+| App registration → Certificates & secrets → client secret **value** | `token` / `TEAMS_CLIENT_SECRET` |
+| Channels | Add Microsoft Teams |
+
+Then install a Teams app whose manifest lists the same App ID as its bot.
+
+**`gateway.yaml`**
+
+```yaml
+agents:
+  assistant:
+    instructions: "You are a helpful assistant."
+    model: gpt-4o-mini
+
+channels:
+  teams:
+    token: ${TEAMS_CLIENT_SECRET}
+    app_id: ${TEAMS_APP_ID}
+    tenant_id: ${TEAMS_TENANT_ID}
+    webhook_port: 3978              # optional
+    webhook_path: /api/messages     # optional
+    allowed_users:                  # Microsoft Entra object IDs
+      - "00000000-0000-0000-0000-000000000000"
+    routes:
+      default: assistant
+```
+
+- Nobody gets an answer until you list them in `allowed_users`. To answer everyone who can message the bot in your tenant, guests included, set `unknown_user_policy: allow` instead.
+- With all three environment variables set, the gateway also starts this channel when `gateway.yaml` lists only other channels. Set `auto_enable_from_env: false` at the top level to prevent that.
+- If `gateway.yaml` already has a `teams:` channel with your own `adapter:`, give that channel another name before you install this package. The name `teams` now belongs to this adapter, and the gateway does not start when its settings are missing.
+- In group chats and channels, the bot answers a message that mentions it or starts with `/` (`group_policy: mention_only`, the default).
+- `allowed_channels` takes conversation IDs. For a channel in a team, list its ID (`19:...@thread.tacv2`); every thread in it is then covered.
+- The server listens on all interfaces. Set `PRAISONAI_WEBHOOK_HOST=127.0.0.1` if a proxy or tunnel runs on the same machine.
+- Text only: files, cards, message edits, chat commands such as `/new`, and messages to a chat that hasn't written first are not supported. After a restart, the bot can send to a chat again once that chat writes.
 
 ---
 
