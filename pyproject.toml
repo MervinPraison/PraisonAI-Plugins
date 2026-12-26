@@ -20,7 +20,14 @@ boxd = ["boxd>=0.3.1,<0.4"]
 capsule = ["capsule>=0.1.0"]
 # kosa8 Cloud microVMs; the package registers its own praisonai.sandbox entry point.
 kosa8 = ["praisonai-kosa8>=0.1,<0.2"]
-dev = ["pytest>=8.0.0", "pytest-asyncio>=0.23.0"]
+teams = ["praisonai-bot>=0.3.15", "aiohttp>=3.8", "PyJWT[crypto]>=2.8"]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+    "praisonai-bot>=0.3.15",
+    "aiohttp>=3.8",
+    "PyJWT[crypto]>=2.8",
+]
 
 [project.entry-points."praisonai.plugins"]
 simple_logger = "praisonai_plugins.hooks.simple_logger:SimpleLoggerPlugin"
@@ -40,6 +47,9 @@ slack_integration = "praisonai_plugins.integrations.slack_integration:SlackInteg
 [project.entry-points."praisonai.sandbox"]
 capsule = "praisonai_plugins.sandbox.capsule:CapsuleSandbox"
 boxd = "praisonai_plugins.sandbox.boxd:BoxdSandbox"
+
+[project.entry-points."praisonai.channels"]
+teams = "praisonai_plugins.channels.teams:TeamsBot"
 
 [tool.setuptools.packages.find]
 where = ["src"]
