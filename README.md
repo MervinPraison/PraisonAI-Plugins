@@ -142,7 +142,12 @@ plugins:
     allow_surfaces: [message_received, message_sent, message_undelivered]
 ```
 
-Without `allow_surfaces` it records tools and errors, but no messages.
+Without `allow_surfaces` it records tools and errors, but no messages. The gateway reports undelivered messages only when `gateway.yaml` sets it, which also sends the chat a short notice:
+
+```yaml
+gateway:
+  notify_on_undelivered: true
+```
 
 | Environment variable | Default |
 |----------------------|---------|
