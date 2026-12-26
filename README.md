@@ -126,6 +126,51 @@ Some backends ship as their own package and register the same group. **kosa8** r
 
 ---
 
+## Gateway Plugins
+
+Both plugins are installed with this package. They listen to chat turns or messages only after you allow it in `~/.praisonai/config.yaml` (needs `praisonaiagents` 1.10 or newer).
+
+A `plugins:` section in that file switches on every installed plugin. `enabled: [name]` keeps only the plugins you list and turns all others off, so list each one you want to keep.
+
+### `gateway_audit`: a record of what the gateway did
+
+Stores tool calls, tool results, errors and messages in a SQLite file. It stores metadata only, never message text, tool arguments or tool outputs. The error of an undelivered message is kept with secrets masked.
+
+```yaml
+plugins:
+  gateway_audit:
+    allow_surfaces: [message_received, message_sent, message_undelivered]
+```
+
+Without `allow_surfaces` it records tools and errors, but no messages.
+
+| Environment variable | Default |
+|----------------------|---------|
+| `PRAISONAI_AUDIT_DB` | `~/.praisonai/gateway_audit.db` |
+| `PRAISONAI_AUDIT_RETENTION_DAYS` | `30` |
+
+```python
+from praisonai_plugins.observability.gateway_audit import GatewayAuditPlugin
+
+for event in GatewayAuditPlugin().query(kind="message_undelivered", limit=20):
+    print(event["ts"], event["detail"])
+```
+
+### `feedback_reflection`: learn from a thumbs-down
+
+When a user reacts to a bot chat with 👎 or ❌, their next turn in that chat gets one short note that asks the agent to reconsider.
+
+```yaml
+plugins:
+  feedback_reflection:
+    allow_surfaces: [before_agent, after_agent]
+    cooldown_seconds: 300   # optional, the default
+```
+
+Only the Discord adapter sends reactions today, and only when its channel sets `events: [reactions]`. Do not combine it with another plugin that rewrites prompts; the limits are listed at the top of [`feedback_reflection.py`](src/praisonai_plugins/hooks/feedback_reflection.py).
+
+---
+
 ## External Plugin Bundles (ClawHub / OpenClaw, Claude Code, Cursor, Codex)
 
 Cross-ecosystem MCP + Skill bundles live under [`bundles/`](bundles/) (static manifests only — no separate Python package).
