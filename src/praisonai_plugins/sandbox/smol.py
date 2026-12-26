@@ -25,13 +25,24 @@ class SmolSandbox:
         self._starts = 0  # start() calls still waiting for the machine
         self._used = False  # a start() has returned the current machine
 
-    @property
-    def is_available(self) -> bool:
+    def _unavailable(self) -> str | None:
+        """Why no machine can run here, or None when one can."""
         from importlib.metadata import PackageNotFoundError, version
 
-        with suppress(PackageNotFoundError):  # the distribution too, since any module can be named smol
-            return bool(version("smolmachines")) and importlib.util.find_spec("smol") is not None
-        return False
+        try:  # the distribution too, since any module can be named smol
+            installed = bool(version("smolmachines")) and importlib.util.find_spec("smol") is not None
+        except PackageNotFoundError:
+            installed = False
+        if not installed:
+            return "smol needs: pip install praisonai-plugins[smol]"
+        from smol import local_availability
+
+        available, _, reason = local_availability()  # e.g. Linux without /dev/kvm; boots nothing
+        return None if available else f"smol cannot run on this computer: {reason}"
+
+    @property
+    def is_available(self) -> bool:
+        return self._unavailable() is None
 
     @property
     def sandbox_type(self) -> str:
@@ -42,8 +53,8 @@ class SmolSandbox:
         with self._lock:
             if self._machine is not None:
                 return
-            if not self.is_available:
-                raise RuntimeError("smol needs: pip install praisonai-plugins[smol]")
+            if reason := self._unavailable():
+                raise RuntimeError(reason)
             from smol import ConnectOptions, Machine, MachineConfig, ResourceSpec
 
             limits = self.config.resource_limits
@@ -80,7 +91,12 @@ class SmolSandbox:
             await asyncio.to_thread(self._delete, True)
 
     async def stop(self) -> None:
-        await asyncio.to_thread(self._delete)
+        try:
+            await asyncio.to_thread(self._delete)
+        except RuntimeError as exc:  # no worker threads are left during interpreter shutdown
+            if "interpreter shutdown" not in str(exc):
+                raise
+            self._delete()
 
     cleanup = stop  # SandboxManager calls stop() and then cleanup()
 

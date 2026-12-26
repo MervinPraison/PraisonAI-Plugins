@@ -30,6 +30,7 @@ def sdk(monkeypatch):
     sdk.__spec__ = importlib.machinery.ModuleSpec("smol", None)
     for name in ("MachineConfig", "ResourceSpec", "ExecOptions", "ConnectOptions"):
         setattr(sdk, name, lambda **kwargs: SimpleNamespace(**kwargs))
+    sdk.local_availability = lambda: (True, None, None)
     sdk.handle = MagicMock()
     sdk.Machine = MagicMock()
     sdk.Machine.create.return_value = sdk.handle
@@ -62,6 +63,24 @@ def test_available_only_with_the_smolmachines_distribution(sdk, monkeypatch):
 
     monkeypatch.setattr(importlib.metadata, "version", missing)  # some other module named smol
     assert not SmolSandbox().is_available
+
+
+async def test_unavailable_on_a_host_that_cannot_run_machines(sdk):
+    sdk.local_availability = lambda: (False, "KVM_UNAVAILABLE", "/dev/kvm is missing")
+    sandbox = SmolSandbox()
+    assert not sandbox.is_available
+    with pytest.raises(RuntimeError, match="/dev/kvm is missing"):
+        await sandbox.start()
+    sdk.Machine.create.assert_not_called()
+
+
+async def test_stop_during_interpreter_shutdown_deletes_the_machine(sdk, monkeypatch):
+    sandbox = SmolSandbox()
+    await sandbox.start()
+    refused = RuntimeError("cannot schedule new futures after interpreter shutdown")
+    monkeypatch.setattr(asyncio, "to_thread", AsyncMock(side_effect=refused))
+    await sandbox.stop()
+    sdk.handle.delete.assert_called_once_with()
 
 
 async def test_start_creates_one_local_machine_from_the_config(sdk):
