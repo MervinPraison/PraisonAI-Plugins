@@ -18,6 +18,7 @@ dependencies = [
 [project.optional-dependencies]
 boxd = ["boxd>=0.3.1,<0.4"]
 capsule = ["capsule>=0.1.0"]
+smol = ["smolmachines>=1.41.3,<2"]
 # kosa8 Cloud microVMs; the package registers its own praisonai.sandbox entry point.
 kosa8 = ["praisonai-kosa8>=0.1,<0.2"]
 teams = ["praisonai-bot>=0.3.15", "aiohttp>=3.8", "PyJWT[crypto]>=2.8"]
@@ -48,6 +49,7 @@ slack_integration = "praisonai_plugins.integrations.slack_integration:SlackInteg
 [project.entry-points."praisonai.sandbox"]
 capsule = "praisonai_plugins.sandbox.capsule:CapsuleSandbox"
 boxd = "praisonai_plugins.sandbox.boxd:BoxdSandbox"
+smol = "praisonai_plugins.sandbox.smol:SmolSandbox"
 
 [project.entry-points."praisonai.channels"]
 teams = "praisonai_plugins.channels.teams:TeamsBot"
