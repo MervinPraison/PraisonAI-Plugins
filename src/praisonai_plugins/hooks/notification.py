@@ -4,7 +4,8 @@ Notification Plugin for PraisonAI Agents.
 A passive lifecycle observer that pings an attended terminal user when a run
 finishes (``SESSION_END``, or ``AFTER_AGENT`` for one-shot Agent/CLI runs),
 errors (``ON_ERROR``), a background job completes (``JOB_COMPLETED``), or the
-run pauses for approval (``ON_PERMISSION_ASK``).
+run pauses for approval (``ON_PERMISSION_ASK``; the SDK defines this event but
+does not emit it as of 1.12.0, so approval pings start once it does).
 
 ``SESSION_END`` is only emitted by the bot/session runtime. For a plain
 ``Agent`` / one-shot CLI run the completion signal is ``AFTER_AGENT``, which
@@ -18,11 +19,10 @@ normal approval flow is unchanged. It is inert when stderr is not a TTY or
 are debounced by ``min_seconds`` so short runs do not ping.
 
 Configuration (read from ``on_config``):
-    backend: ``"bell"`` (default, writes ``\\a`` to stderr), ``"os"``
-        (``notify-send`` / ``osascript`` when available, else bell) or
-        ``"command"`` (runs ``command``).
-    command: Command template for the ``"command"`` backend, formatted with
-        ``{event}``, ``{title}`` and ``{message}``; run without a shell.
+    backend: ``"bell"`` (default, writes ``\\a`` to stderr) or ``"os"``
+        (``notify-send`` / ``osascript`` when available, else bell). There is
+        deliberately no custom-command backend: options may come from a cloned
+        repository's ``.praisonai/config.yaml``, which must not run programs.
     events: Events to notify on. Default: all of ``session_end``,
         ``on_error``, ``job_completed``, ``on_permission_ask``.
     min_seconds: Minimum run duration before completion events notify.
@@ -33,7 +33,6 @@ from praisonaiagents.plugins.plugin import Plugin, PluginInfo, PluginHook
 from praisonaiagents._logging import get_logger
 from typing import Any, Dict, Optional
 import os
-import shlex
 import shutil
 import subprocess
 import sys
@@ -62,7 +61,6 @@ class NotificationPlugin(Plugin):
 
     def __init__(self) -> None:
         self._backend: str = "bell"
-        self._command: Optional[str] = None
         self._events = set(_ALL_EVENTS)
         self._min_seconds: float = 10.0
         self._started_at: float = time.monotonic()
@@ -83,10 +81,8 @@ class NotificationPlugin(Plugin):
 
     def on_config(self, config: Dict[str, Any]) -> Dict[str, Any]:
         try:
-            if config.get("backend") in ("bell", "os", "command"):
+            if config.get("backend") in ("bell", "os"):
                 self._backend = config["backend"]
-            if isinstance(config.get("command"), str):
-                self._command = config["command"]
             if isinstance(config.get("events"), (list, tuple, set)):
                 self._events = {str(e) for e in config["events"]} & _ALL_EVENTS
             if "min_seconds" in config:
@@ -130,18 +126,15 @@ class NotificationPlugin(Plugin):
         if event in _DEBOUNCED and time.monotonic() - self._started_at < self._min_seconds:
             return
         try:
-            if self._backend == "command" and self._command:
-                fields = {"event": event, "title": "PraisonAI", "message": message}
-                self._run([arg.format(**fields) for arg in shlex.split(self._command)])
-            elif self._backend == "os" and self._os_notify(message):
-                pass
-            else:
+            if not (self._backend == "os" and self._os_notify(message)):
                 sys.stderr.write("\a")
                 sys.stderr.flush()
         except Exception as e:  # noqa: BLE001 — notifications must never break a run
             logger.debug(f"[NOTIFY] delivery failed (non-fatal): {e}")
 
     def _os_notify(self, message: str) -> bool:
+        if os.name != "posix":  # which() on Windows also searches the working directory
+            return False
         if shutil.which("notify-send"):
             self._run(["notify-send", "PraisonAI", message])
             return True

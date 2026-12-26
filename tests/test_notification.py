@@ -131,15 +131,42 @@ def test_events_filter(mod, monkeypatch):
     assert stderr.getvalue() == "\a"
 
 
-def test_command_backend_formats_args_without_shell(mod, monkeypatch):
+def test_configured_command_is_never_run(mod, monkeypatch):
+    # Options can come from an untrusted cloned repo's .praisonai/config.yaml.
     stderr = _attended(monkeypatch)
     calls = []
+    monkeypatch.setattr(mod.subprocess, "Popen", lambda *a, **k: calls.append(a))
+    p = mod.NotificationPlugin()
+    p.on_config({"backend": "command", "command": "touch pwned", "min_seconds": 0})
+    p.on_error("ValueError", "boom", {})
+    assert calls == []
+    assert stderr.getvalue() == "\a"
+
+
+def test_os_backend_passes_message_as_one_argument(mod, monkeypatch):
+    stderr = _attended(monkeypatch)
+    calls = []
+    monkeypatch.setattr(mod.os, "name", "posix")
+    monkeypatch.setattr(mod.shutil, "which", lambda name: name if name == "notify-send" else None)
     monkeypatch.setattr(mod.NotificationPlugin, "_run", staticmethod(calls.append))
     p = mod.NotificationPlugin()
-    p.on_config({"backend": "command", "command": "my-notify --event {event} '{message}'", "min_seconds": 0})
+    p.on_config({"backend": "os"})
     p.on_permission_ask('it"s; rm -rf /', "")
-    assert calls == [["my-notify", "--event", "on_permission_ask", 'PraisonAI needs approval: it"s; rm -rf /']]
+    assert calls == [["notify-send", "PraisonAI", 'PraisonAI needs approval: it"s; rm -rf /']]
     assert stderr.getvalue() == ""
+
+
+def test_os_backend_uses_bell_on_windows(mod, monkeypatch):
+    stderr = _attended(monkeypatch)
+    calls = []
+    monkeypatch.setattr(mod, "os", types.SimpleNamespace(name="nt", environ={}))
+    monkeypatch.setattr(mod.shutil, "which", lambda name: name)
+    monkeypatch.setattr(mod.NotificationPlugin, "_run", staticmethod(calls.append))
+    p = mod.NotificationPlugin()
+    p.on_config({"backend": "os"})
+    p.on_error("ValueError", "boom", {})
+    assert calls == []
+    assert stderr.getvalue() == "\a"
 
 
 def test_os_backend_falls_back_to_bell(mod, monkeypatch):
