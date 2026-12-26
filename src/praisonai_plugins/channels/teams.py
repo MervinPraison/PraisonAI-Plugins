@@ -271,6 +271,9 @@ class TeamsBot(ChatAdapterMixin, MessageHookMixin, BasePlatformAdapter):
                             self._keys_retry_at = time.time() + _KEYS_RETRY_DELAY
         if key is None:
             raise KeyError("unknown signing key")
+        # The key set lists the channels each key may sign for.
+        if "msteams" not in (key.get("endorsements") or ["msteams"]):
+            raise PermissionError("signing key is not endorsed for Teams")
         return jwt.PyJWK(key).key
 
     async def _verify(self, authorization: str) -> Optional[Dict[str, Any]]:
@@ -392,7 +395,8 @@ class TeamsBot(ChatAdapterMixin, MessageHookMixin, BasePlatformAdapter):
         received = self.fire_message_received(message)
         if received["drop"]:
             return
-        if not is_sender_allowed(self, user_id, chat_id):
+        # In a team, each thread has its own id: "<channel id>;messageid=<thread>".
+        if not is_sender_allowed(self, user_id, chat_id.partition(";")[0]):
             logger.info("Teams message ignored: the sender is not allowed")
             return
         text = received["content"]

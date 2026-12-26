@@ -371,6 +371,16 @@ class TestVerification:
         assert await _post(bot, _sign(other_key)) == 401
         assert not agent.prompts
 
+    @pytest.mark.parametrize("endorsements, status", [
+        (["msteams", "skype"], 200), (["webchat", "directline"], 401),
+    ])
+    async def test_key_must_be_endorsed_for_teams(
+        self, bot, microsoft, agent, key, endorsements, status
+    ):
+        microsoft.keys = [{**_jwk(key, "k1"), "endorsements": endorsements}]
+        assert await _post(bot, _sign(key)) == status
+        assert bool(agent.prompts) is (status == 200)
+
     @pytest.mark.parametrize("algorithm", ["none", "HS256", "RS512"])
     async def test_only_rs256(self, bot, agent, key, algorithm):
         signer = {"none": None, "HS256": "x" * 32, "RS512": key}[algorithm]
@@ -445,6 +455,15 @@ class TestReceiving:
         bot = make_bot(unknown_user_policy="deny", allowed_users=["aad-1"])
         await _post(bot, _sign(key))
         assert microsoft.texts == ["**hi** there"]
+
+    @pytest.mark.parametrize("listed, answered", [("19:team", True), ("19:other", False)])
+    async def test_allowed_channels_covers_every_thread(
+        self, make_bot, microsoft, key, listed, answered
+    ):
+        bot = make_bot(allowed_channels=[listed], group_policy="respond_all")
+        thread = {"id": "19:team;messageid=17", "conversationType": "channel", "tenantId": TENANT}
+        assert await _post(bot, _sign(key), _activity(conversation=thread)) == 200
+        assert bool(microsoft.posts) is answered
 
     async def test_duplicate_activity(self, bot, microsoft, key):
         handled = []

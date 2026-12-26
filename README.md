@@ -173,7 +173,9 @@ channels:
 
 - Nobody gets an answer until you list them in `allowed_users`. To answer everyone who can message the bot in your tenant, guests included, set `unknown_user_policy: allow` instead.
 - With all three environment variables set, the gateway also starts this channel when `gateway.yaml` lists only other channels. Set `auto_enable_from_env: false` at the top level to prevent that.
+- If `gateway.yaml` already has a `teams:` channel with your own `adapter:`, give that channel another name before you install this package. The name `teams` now belongs to this adapter, and the gateway does not start when its settings are missing.
 - In group chats and channels, the bot answers a message that mentions it or starts with `/` (`group_policy: mention_only`, the default).
+- `allowed_channels` takes conversation IDs. For a channel in a team, list its ID (`19:...@thread.tacv2`); every thread in it is then covered.
 - The server listens on all interfaces. Set `PRAISONAI_WEBHOOK_HOST=127.0.0.1` if a proxy or tunnel runs on the same machine.
 - Text only: files, cards, message edits, chat commands such as `/new`, and messages to a chat that hasn't written first are not supported. After a restart, the bot can send to a chat again once that chat writes.
 
