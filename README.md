@@ -100,6 +100,20 @@ Now, every time *any* agent inside your Python environment receives a response c
 
 ---
 
+## Notifications (`notification` hook plugin)
+
+`hooks/notification.py` pings you when an interactive CLI run finishes, errors, or completes a background job. It also handles `on_permission_ask` (approval needed), but `praisonaiagents` does not emit that event as of 1.12.0, so approval pings only start once the SDK does. It only watches; it never approves or denies anything. It does nothing when stderr is not a TTY or when `CI` is set, so headless, piped and gateway runs stay quiet.
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `backend` | `bell` | `bell` (`\a` on stderr) or `os` (`notify-send` / `osascript`, falls back to bell). Custom commands are not supported, because a cloned repo's `.praisonai/config.yaml` could set one. |
+| `events` | all | Any of `session_end`, `on_error`, `job_completed`, `on_permission_ask` |
+| `min_seconds` | `10` | Runs shorter than this do not notify on finish or job completion. Errors and approval prompts always notify. |
+
+`session_end` is only emitted by the bot/session runtime. For a plain `Agent` or one-shot CLI run, the finish signal is `after_agent`. The SDK only passes that hook to third-party plugins you have granted, so set `plugins.notification.allow_conversation: true` in your user config (`~/.praisonai/config.yaml`; project files cannot grant it) to get finish notifications there. The plugin passes the prompt and response through unchanged. Hooks that your installed SDK version does not have are skipped.
+
+---
+
 ## Sandbox Backends (`praisonai.sandbox`)
 
 Optional sandbox backends (e.g. **Capsule** for WebAssembly isolation) live in this repo and register via the **`praisonai.sandbox`** entry-point group — separate from lifecycle hooks (`praisonai.plugins`).
