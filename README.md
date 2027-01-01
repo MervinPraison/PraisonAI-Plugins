@@ -156,7 +156,7 @@ result = manager.run_code("print('hello')", language="python")
 | Entry point group | Purpose | Example |
 |-------------------|---------|---------|
 | `praisonai.plugins` | Lifecycle hooks, guardrails, policies | `simple_logger`, `pii_guardrail` |
-| `praisonai.sandbox` | Optional sandbox backends | `capsule`, `boxd`, `kosa8`, `smol` |
+| `praisonai.sandbox` | Optional sandbox backends | `capsule`, `boxd`, `kosa8`, `smol`, `agent37` |
 | `praisonai.channels` | Optional gateway chat channels | `teams` |
 
 Some backends ship as their own package and register the same group. **kosa8** runs code in a [kosa8 Cloud](https://kosa8.com/) microVM with internet access disabled by default. Install `praisonai-plugins[kosa8]`, set `KOSA8_API_KEY`, and use `SandboxConfig(sandbox_type="kosa8")`. With the full PraisonAI installation, you can also use `tools_run_on="kosa8"`.
@@ -164,6 +164,8 @@ Some backends ship as their own package and register the same group. **kosa8** r
 **boxd** runs Python and bash in a [boxd](https://boxd.sh?ref=PraisonAI-Plugins) machine, a full Ubuntu VM: `pip install "praisonai-plugins[boxd]"`, set `BOXD_API_KEY` (and `BOXD_ORG` or `BOXD_REGION` if you need them), then use `SandboxConfig(sandbox_type="boxd")` or `tools_run_on="boxd"`. Each sandbox is one isolated machine, deleted by `stop()`. The machine can't reach the internet unless `ResourceLimits.network_enabled` is True.
 
 **smol** runs Python, bash and sh in a [smol machine](https://smolmachines.com), a microVM on your own computer: `pip install "praisonai-plugins[smol]"`, then use `SandboxConfig(sandbox_type="smol")`. No key is needed. Each sandbox is one machine from `SandboxConfig.image`, deleted by `stop()`. Its memory and network are set when the machine is created, from `SandboxConfig.resource_limits` (`memory_mb`, and `network_enabled`, off by default). The `limits` passed to a call set only its timeout, and a call that turns the network off on a machine created with it fails without running. `cpu_percent`, `max_processes`, `max_open_files` and `disk_write_mb` are not applied. It does not implement the file methods (`write_file`, `read_file`, `list_files`) or `execute_file`.
+
+**agent37** runs Python, bash and file operations in an [Agent37](https://www.agent37.com) sandbox. It is a separate package that Agent37 maintains: `pip install praisonai-agent37`, set `AGENT37_API_KEY`, then use `SandboxConfig(sandbox_type="agent37")` or `tools_run_on="agent37"`. Both work with that install alone; you do not need the full PraisonAI installation. `stop()` deletes the sandbox and its files. If the program crashes first, the sandbox sleeps after 15 idle minutes and is deleted 24 hours later. Internet access is off by default; set `ResourceLimits(network_enabled=True)` to turn it on. Some settings are not enforced: the default `blocked_*` lists and `allow_subprocess=False` only log a warning, while `allowed_commands`, `allowed_paths` and your own `blocked_*` entries raise an error ([full list](https://github.com/agentrohit37/praisonai-agent37#limits)).
 
 ---
 
