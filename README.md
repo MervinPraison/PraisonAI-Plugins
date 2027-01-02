@@ -285,7 +285,7 @@ Cross-ecosystem MCP + Skill bundles live under [`bundles/`](bundles/) (static ma
 
 Third-party `ComputeProviderProtocol` backends maintained outside this repository and not audited by PraisonAI:
 
-- **[`praisonai-chronovm`](https://pypi.org/project/praisonai-chronovm/)** ([source](https://github.com/apenugon/chronovm/tree/main/packages/praisonai-chronovm)): third-party, unaudited community `ComputeProviderProtocol` backend (`praisonai.compute` entry point, `chronovm = "praisonai_chronovm:ChronoVMComputeProvider"`) for ChronoVM hosted Linux KVM microVMs. Install with `pip install praisonai-chronovm` and set `CHRONOVM_API_KEY` (optional `CHRONOVM_BASE_URL`). Provisioned microVMs allow unrestricted outbound internet access by default (metadata/SSRF and SMTP/mining ports are blocked at egress, while general public HTTPS egress is open). Honors `image`, `cpu`, `memory_mb`, `env`, `auto_shutdown`, and `idle_timeout_s`; ignores `gpu`, `packages`, `networking`, and extended `ComputeConfig` fields such as `setup`, `working_dir`, and `mount_paths`.
+- **[`praisonai-chronovm`](https://pypi.org/project/praisonai-chronovm/)** ([source](https://github.com/apenugon/chronovm/tree/main/packages/praisonai-chronovm)): compute provider (`compute="chronovm"`) for ChronoVM hosted Linux KVM microVMs. Install with `pip install praisonai-chronovm` and set `CHRONOVM_API_KEY` (optional `CHRONOVM_BASE_URL`). MicroVMs have outbound internet access, and `networking` is ignored, so you cannot restrict it from PraisonAI. Honors `image`, `cpu`, `memory_mb`, `env`, `auto_shutdown` and `idle_timeout_s`; also ignores `gpu`, `packages`, `setup`, `working_dir` and `mount_paths`.
 
 ---
 
