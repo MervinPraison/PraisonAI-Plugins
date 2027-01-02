@@ -281,6 +281,14 @@ Cross-ecosystem MCP + Skill bundles live under [`bundles/`](bundles/) (static ma
 
 ---
 
+## Community Compute Providers (`praisonai.compute`)
+
+Third-party `ComputeProviderProtocol` backends maintained outside this repository and not audited by PraisonAI:
+
+- **[`praisonai-chronovm`](https://pypi.org/project/praisonai-chronovm/)** ([source](https://github.com/apenugon/chronovm/tree/main/packages/praisonai-chronovm)): compute provider (`compute="chronovm"`) for ChronoVM hosted Linux KVM microVMs. Install with `pip install praisonai-chronovm` and set `CHRONOVM_API_KEY` (optional `CHRONOVM_BASE_URL`). MicroVMs have outbound internet access, and `networking` is ignored, so you cannot restrict it from PraisonAI. Honors `image`, `cpu`, `memory_mb`, `env`, `auto_shutdown` and `idle_timeout_s`; also ignores `gpu`, `packages`, `setup`, `working_dir` and `mount_paths`.
+
+---
+
 ## The PraisonAI Protocol Philosophy
 
 Built with developers in mind, PraisonAI's architectural design features:
